@@ -142,7 +142,7 @@ class RegionBank:
         self.orig_idx_by_k: Dict[int, List[int]] = {}
         self.deleted: List[int] = []
 
-    # official fit_regions_on_original (L968-984), the part after the encoding (no np.savez)
+    # official fit_regions_on_original (L968-984): the part after encoding (no np.savez)
     def fit(self, X: np.ndarray, seed=42):
         C, labels = spherical_kmeans(X, self.K, niter=30, seed=seed)
         R = per_cluster_radius(X, C, labels, q=self.q)
@@ -154,8 +154,19 @@ class RegionBank:
         for i, k in enumerate(labels): self.orig_idx_by_k[int(k)].append(i)
         return labels
 
+    # official refresh_original_assignments (L1104-1118): the part after encoding
+    def assign(self, X: np.ndarray):
+        if X.size == 0:
+            self.orig_idx_by_k = {k: [] for k in range(self.C.shape[0])}
+            return
+        sims = X @ self.C.T
+        scores = np.log(np.clip(self.pi, 1e-8, None))[None, :] + sims * self.kappa[None, :]
+        route_k = np.argmax(scores, axis=1)
+        self.orig_idx_by_k = {k: [] for k in range(self.C.shape[0])}
+        for i, k in enumerate(route_k):
+            self.orig_idx_by_k[int(k)].append(i)
 
-    # official RegionBankSASRec.map_finetune (L986-1082), the part after the encoding; takes the vectors Xn, no np.savez
+    # official RegionBankSASRec.map_finetune (L986-1082): the part after encoding; it takes the vectors Xn, no np.savez
     def map_finetune(self, Xn: np.ndarray, pool_min=200, bic_gain=1e4):
         buckets: Dict[int, List[int]] = {k: [] for k in range(self.C.shape[0])}
         add_pool, add_fallback, soft_pairs = [], [], []
@@ -166,14 +177,80 @@ class RegionBank:
                 buckets[k1].append(i)
                 self.S[k1] += x
                 self.n[k1] += 1.0
+            elif act == "expand":
+                buckets[k1].append(i)
+                s = p1 + p2 + 1e-8
+                w1, w2 = p1 / s, p2 / s
+                soft_pairs.append((i, k1, k2, float(w1), float(w2)))
+                self.S[k1] += 0.25 * x
+                self.n[k1] += 0.25
             else:
                 add_pool.append(i)
                 add_fallback.append((i, k1))
                 soft_pairs.append((i, k1, k2, 0.3, 0.0))
         self._recompute_mu_kappa_pi()
 
-        for i, k1 in add_fallback:
-            buckets[k1].append(i)
+        if len(add_pool) >= pool_min:
+            Xp = Xn[add_pool]
+            centers = self._propose_new_centers(Xp, max_new=2)
+
+            # BIC acceptance check (same logic as original)
+            if len(centers)>0:
+                # Approximate BIC: compare max-likelihood gain with complexity penalty.
+                sims_old = Xp @ self.C.T
+                scores_old = np.log(np.clip(self.pi, 1e-8, None))[None, :] + sims_old * self.kappa[None, :]
+                ll_old = float(np.max(scores_old, axis=1).sum())
+
+                def _est_kappa(mu):
+                    dots = Xp @ mu
+                    rbar = float(np.mean(np.clip(dots, -1, 1)))
+                    d = Xp.shape[1]
+                    return max(1.0, min(1e6, (rbar * (d - rbar**2)) / max(1e-6, (1 - rbar**2))))
+
+                addC = np.stack(centers, 0).astype(np.float32)
+                kappa_new = np.array([_est_kappa(mu) for mu in addC], np.float32)
+                sims_new = Xp @ addC.T
+                score_new = sims_new * kappa_new[None, :]
+                w = np.maximum(score_new.mean(0), 1e-6)
+                w = w / (w.sum() + 1e-8)
+                eps = 0.10
+                all_mu = np.vstack([self.C, addC])
+                all_kappa = np.concatenate([self.kappa, kappa_new])
+                all_pi = np.concatenate([self.pi * (1 - eps), w * eps])
+                all_pi = all_pi / (all_pi.sum() + 1e-8)
+                sims_all = Xp @ all_mu.T
+                scores_all = np.log(np.clip(all_pi, 1e-8, None))[None, :] + sims_all * all_kappa[None, :]
+                ll_new = float(np.max(scores_all, axis=1).sum())
+                d = Xp.shape[1]
+                K0 = self.C.shape[0]
+                K1 = K0 + len(centers)
+                bic_old = ll_old - 0.5 * (K0 * d) * np.log(Xp.shape[0] + 1e-8)
+                bic_new = ll_new - 0.5 * (K1 * d) * np.log(Xp.shape[0] + 1e-8)
+                accept = (bic_new - bic_old) > bic_gain
+            else:
+                accept = False
+
+            if accept:
+                K_old = self.C.shape[0]
+                for mu_new in centers:
+                    self.S = np.vstack([self.S, mu_new[None, :]])
+                    self.n = np.append(self.n, 1.0)
+                if self.C0 is None: self.C0 = self.C.copy()
+                self.C0 = np.vstack([self.C0, np.stack(centers, 0)])
+                self._recompute_mu_kappa_pi()
+                for k in range(K_old, self.C.shape[0]):
+                    if k not in buckets: buckets[k] = []
+                sims = Xp @ np.stack(centers, 0).T
+                assign = np.argmax(sims, axis=1)
+                self._sync_R_sig(new_centers=centers, Xp=Xp, assign=assign)
+                for j, i in enumerate(add_pool):
+                    buckets[K_old + int(assign[j])].append(i)
+            else:
+                for i, k1 in add_fallback:
+                    buckets[k1].append(i)
+        else:
+            for i, k1 in add_fallback:
+                buckets[k1].append(i)
 
         self._maybe_merge_by_angle(angle_thr=np.deg2rad(12), max_pairs=0)
         # After region edits (add/merge), re-assign finetune samples to final regions.
@@ -209,6 +286,13 @@ class RegionBank:
             K_new = int(kappa_new.shape[0])
             if K_old == K_new:
                 self.kappa = (1.0 - self.kappa_ema) * self.kappa + self.kappa_ema * kappa_new
+            elif K_old < K_new:
+                kappa = np.empty((K_new,), np.float32)
+                kappa[:K_old] = (1.0 - self.kappa_ema) * self.kappa + self.kappa_ema * kappa_new[:K_old]
+                kappa[K_old:] = kappa_new[K_old:]
+                self.kappa = kappa
+            else:
+                self.kappa = (1.0 - self.kappa_ema) * self.kappa[:K_new] + self.kappa_ema * kappa_new
         nsum = float(np.maximum(n_hat.sum(), 1.0))
         self.pi = (n_hat / nsum).astype(np.float32)
         self.C = C_new.astype(np.float32)
@@ -244,6 +328,17 @@ class RegionBank:
         if p1 >= tau1: return ("expand", k1, k2, p1, p2)
         return ("add", k1, k2, p1, p2)
 
+    # official RegionBankSASRec._propose_new_centers (L889-898)
+    def _propose_new_centers(self, Xp: np.ndarray, max_new=2):
+        if Xp.shape[0] == 0: return []
+        cand = []
+        mu1 = Xp.mean(0)
+        mu1 /= (np.linalg.norm(mu1) + 1e-12)
+        cand.append(mu1.astype(np.float32))
+        if Xp.shape[0] >= 50 and max_new >= 2:
+            C2, _ = spherical_kmeans(Xp, 2, niter=20, seed=42)
+            cand.extend([C2[0], C2[1]])
+        return cand[:max_new]
 
     # official RegionBankSASRec._sync_R_sig (L900-923)
     def _sync_R_sig(self, new_centers=None, Xp=None, assign=None):
@@ -307,6 +402,8 @@ class RegionBank:
 
     # official RegionBankSASRec._reroute_from_vecs (L1084-1102)
     def _reroute_from_vecs(self, Xn: np.ndarray):
+        if Xn.size == 0:
+            return {k: [] for k in range(self.C.shape[0])}, []
         sims = Xn @ self.C.T
         scores = np.log(np.clip(self.pi, 1e-8, None))[None, :] + sims * self.kappa[None, :]
         soft_pairs = []
@@ -454,6 +551,9 @@ class RAIE:
         return labels
 
     def _drop_merged(self, block_id=None):
+        for j in self.bank.deleted:
+            print(f'\t[RAIE] block {block_id} merge: region {j} merged into a neighbour, its adapter dropped')
+            del self.adapters[j]
         self.bank.deleted = []
 
     def _edit_regions(self, Xc, block_id=None, pool_min=200):
@@ -461,6 +561,10 @@ class RAIE:
         first, then the adapters of merged regions are removed."""
         acts = [self.bank._decide_action(x)[0] for x in Xc]
         buckets, soft = self.bank.map_finetune(Xc, pool_min=pool_min)
+        # The official code renumbers regions on a merge without updating orig_idx_by_k. That is only correct when the
+        # merged region was created by the edit (index >= number of k-means regions), so stop otherwise.
+        if any(j < len(self.bank.orig_idx_by_k) for j in self.bank.deleted):
+            raise RuntimeError('[RAIE] a k-means region was merged: the official code leaves orig_idx_by_k out of date')
         self.adapters += [None] * (self.bank.C.shape[0] + len(self.bank.deleted) - len(self.adapters))
         self._drop_merged(block_id)
         assert len(self.adapters) == self.bank.C.shape[0]
@@ -583,6 +687,8 @@ class RAIE:
         self._log_len(f'block {block_id} train positions', route_c, len_c)
         vr = self.route(vs)
         for k, bucket in sorted(buckets.items(), key=lambda kv: -len(kv[1])):
+            if not bucket:
+                continue
             if self.adapters[k] is None:
                 self.adapters[k] = self.default.clone()
             w = region_weights(k, bucket, soft, idx_c, idx_o, self.bank.orig_idx_by_k, len(ds), L, self.seed)

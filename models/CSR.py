@@ -52,6 +52,11 @@ class CSR_Attention(nn.Module):
         return torch.einsum('bld, bldp -> blp', norm_q, self.nam_ln(nam + 1e-8)) 
 
     
+    def _na_dot(self, q: Tensor, z: Tensor, s: Tensor) -> Tensor:
+        numer = torch.einsum('bld, bldp -> blp', q, s)
+        denom = (q * z).sum(-1, keepdim=True)
+        return numer / (denom + 1e-8)
+
     def forward(self,
                 user_id : Tensor,
                 seqs_emb : Tensor,
@@ -82,6 +87,8 @@ class CSR_Attention(nn.Module):
         if self.use_csn:
             norm_q = q / _l2_norm(q).detach()
             na = self._na_csn(norm_q, z, s)
+        else:
+            na = self._na_dot(q, z, s)
                  
         # history & historical interest
         if use_history:
@@ -93,6 +100,10 @@ class CSR_Attention(nn.Module):
             if self.use_csn:
                 prev_nam = prev_s / (_l2_norm(prev_z).unsqueeze(-1) + 1e-8)
                 prev_na = torch.einsum('blp, bpq -> blq', norm_q, self.nam_ln(prev_nam + 1e-8))
+            else:
+                numer = torch.einsum('blp, bpq -> blq', q, prev_s)
+                denom = (q * prev_z.unsqueeze(1)).sum(dim=-1, keepdim=True)
+                prev_na = numer / (denom + 1e-8)
             na = na + self.dropout(prev_na) # cur + prev
         
         na = self.na_ln(na)
@@ -310,6 +321,8 @@ class CSR(nn.Module):
                     # use_history=False alone did not (see CSR_Attention.forward).
                     feats_other, _ = self._run_layer(user_id, seqs_emb, timeline_mask, not use_history, update_history, inject_current=False, **Prompts)
                     Q_C = feats_other[:, -1, :]
+                else:
+                    Q_C = feats_main[:, -1, :]
                 C_diatances = (1 - self.cos(self._match_proj(Q_C, self.P_ln), Prompts['P_keys'])).mean()
             
             matching_loss += S_diatances + C_diatances
@@ -357,6 +370,8 @@ class CSR(nn.Module):
     
     @torch.no_grad()
     def update_history_new_users(self, cur_dataloader, new_user_ids):
+        if not new_user_ids:
+            return
         print(f"\t[update_history_new_users] num_neighbor = {self.num_neighbor}, temperature = {self.temperature}\n")
         cur_user_emb, id2idx, idx2id = self.get_user_emb(cur_dataloader, use_history = False)
         scores = torch.mm(cur_user_emb, cur_user_emb.T)
@@ -364,6 +379,8 @@ class CSR(nn.Module):
         is_new = torch.zeros(scores.shape[0], dtype=torch.bool)
         is_new[new_user_idxs] = True
         num_old = int((~is_new).sum())
+        if num_old == 0:
+            return
         scores[:, new_user_idxs] = -torch.inf
         scores.fill_diagonal_(-torch.inf)
         k = min(self.num_neighbor, num_old)
