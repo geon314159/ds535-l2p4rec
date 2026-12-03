@@ -1,6 +1,6 @@
 # L2P4Rec
 
-DS535 프로젝트의 실험 코드입니다. 우리 방법(L2P4Rec)과 비교 방법(Retraining, Fine-tuning, Replay, ADER, RAIE, CSTRec)을
+DS535 프로젝트의 실험 코드입니다. L2P4Rec(Ours)과 비교 방법(Retraining, Fine-tuning, Replay, ADER, RAIE, CSTRec)을
 Amazon Reviews 2023의 두 데이터(Video Games, Movies & TV)에서 학습하고 평가합니다.
 
 ## 1. 설치
