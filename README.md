@@ -38,7 +38,7 @@ Python 3.10
 - 결과: `results/<데이터>/<행>/` 의 `log_rs<시드>.txt`, `cl_result_rs<시드>.csv`
 
 | 행 | 내용 |
-|---|---|
+|:---:|:---:|
 | `retrain` | Retraining |
 | `ft` | Fine-tuning |
 | `replay2`, `replay10` | Replay (2%, 10%) |
@@ -52,7 +52,7 @@ Python 3.10
 ## 4. 파일 구성
 
 | 파일 | 내용 |
-|---|---|
+|:---:|:---:|
 | `main.py` | 전체 실행 흐름 |
 | `config.py` | 옵션 |
 | `train_utils.py`, `eval_utils.py` | 학습, 평가 |
