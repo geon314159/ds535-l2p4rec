@@ -37,8 +37,10 @@ Python 3.10
 - `<행>`: 아래 표의 Row
 - 결과: `results/<데이터>/<행>/` 의 `log_rs<시드>.txt`, `cl_result_rs<시드>.csv`
 
+<div align="center">
+
 | Row | Method |
-|:---:|:---:|
+|---|---|
 | `retrain` | Retraining |
 | `ft` | Fine-tuning |
 | `replay2`, `replay10` | Replay (2%, 10%) |
@@ -49,10 +51,14 @@ Python 3.10
 | `nopool`, `oneprompt`, `random` | w/o prompt pool, one shared prompt, random selection |
 | `id_nopool`, `id_pool` | ID item vectors (w/o pool, with pool) |
 
+</div>
+
 ## 4. 파일 구성
 
+<div align="center">
+
 | File | Content |
-|:---:|:---:|
+|---|---|
 | `main.py` | Main loop |
 | `config.py` | Options |
 | `train_utils.py`, `eval_utils.py` | Training, evaluation |
@@ -67,3 +73,5 @@ Python 3.10
 | `data_prep/` | Data preparation |
 | `scripts/` | Run scripts, result tables |
 | `tests/` | Basic checks |
+
+</div>
