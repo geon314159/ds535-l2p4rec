@@ -1,0 +1,7 @@
+__pycache__/
+results/
+datasets/
+data/
+parts_*/
+texts_*.tsv
+*.gz
