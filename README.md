@@ -34,10 +34,10 @@ Python 3.10
     python scripts/summarize.py results                # 로그에서 논문의 표 만들기
 
 - `<데이터>`: `vg` (Video Games), `movies` (Movies & TV)
-- `<행>`: 아래 표
+- `<행>`: 아래 표의 Row
 - 결과: `results/<데이터>/<행>/` 의 `log_rs<시드>.txt`, `cl_result_rs<시드>.csv`
 
-| 행 | 내용 |
+| Row | Method |
 |:---:|:---:|
 | `retrain` | Retraining |
 | `ft` | Fine-tuning |
@@ -45,25 +45,25 @@ Python 3.10
 | `ader2`, `ader10` | ADER (2%, 10%) |
 | `raie` | RAIE |
 | `cstrec` | CSTRec |
-| `l2p4rec` | L2P4Rec (우리 방법) |
-| `nopool`, `oneprompt`, `random` | 프롬프트 풀 없음, 프롬프트 하나, 무작위 선택 |
-| `id_nopool`, `id_pool` | ID 아이템 벡터 (풀 없음, 풀 있음) |
+| `l2p4rec` | L2P4Rec (Ours) |
+| `nopool`, `oneprompt`, `random` | w/o prompt pool, one shared prompt, random selection |
+| `id_nopool`, `id_pool` | ID item vectors (w/o pool, with pool) |
 
 ## 4. 파일 구성
 
-| 파일 | 내용 |
+| File | Content |
 |:---:|:---:|
-| `main.py` | 전체 실행 흐름 |
-| `config.py` | 옵션 |
-| `train_utils.py`, `eval_utils.py` | 학습, 평가 |
-| `data_loader.py`, `gts_split.py` | 데이터셋, 블록 나누기 |
+| `main.py` | Main loop |
+| `config.py` | Options |
+| `train_utils.py`, `eval_utils.py` | Training, evaluation |
+| `data_loader.py`, `gts_split.py` | Dataset, block split |
 | `models/SASRec.py` | SASRec, L2P4Rec |
-| `cl/l2p.py` | 프롬프트 풀 |
-| `models/item_table.py`, `models/lm_item_emb.py` | 아이템 벡터 |
+| `cl/l2p.py` | Prompt pool |
+| `models/item_table.py`, `models/lm_item_emb.py` | Item vectors |
 | `cl/replay.py` | Replay, Retraining |
 | `cl/ader.py` | ADER |
 | `cl/raie.py` | RAIE |
 | `models/CSR.py` | CSTRec |
-| `data_prep/` | 데이터 준비 |
-| `scripts/` | 실행, 표 만들기 |
-| `tests/` | 간단한 확인 |
+| `data_prep/` | Data preparation |
+| `scripts/` | Run scripts, result tables |
+| `tests/` | Basic checks |
