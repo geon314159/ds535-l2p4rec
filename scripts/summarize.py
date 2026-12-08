@@ -19,6 +19,9 @@ import numpy as np
 STREAMS = {'vg': ('Video Games', 3), 'movies': ('Movies & TV', 5)}   # name, last block T
 MAIN = [('retrain', 'Retraining'), ('ft', 'Fine-tuning'), ('replay2', 'Replay (2%)'), ('replay10', 'Replay (10%)'),
         ('ader2', 'ADER (2%)'), ('ader10', 'ADER (10%)'), ('raie', 'RAIE'), ('cstrec', 'CSTRec'), ('l2p4rec', 'L2P4Rec (Ours)')]
+MAIN_LM = [('lm_ft', 'Fine-tuning'), ('lm_replay2', 'Replay (2%)'), ('lm_replay10', 'Replay (10%)'),
+           ('lm_ader2', 'ADER (2%)'), ('lm_ader10', 'ADER (10%)'), ('lm_raie', 'RAIE'), ('lm_cstrec', 'CSTRec'),
+           ('l2p4rec', 'L2P4Rec (Ours)')]
 ABLATION = [('l2p4rec', 'L2P4Rec (Ours)'), ('nopool', 'without prompt pool'), ('oneprompt', 'one shared prompt'),
             ('random', 'pool of four, random selection')]
 ID_TABLE = [('id_nopool', 'ID, without pool'), ('id_pool', 'ID, with pool'), ('nopool', 'Language, without pool'),
@@ -75,17 +78,18 @@ def table(header, rows):
 
 
 def main(root):
-    for stream, (name, T) in STREAMS.items():
-        for metric, label in (('H@10', 'Hit@10'), ('N@10', 'NDCG@10')):
-            rows = []
-            for row, title in MAIN:
-                runs = load(root, stream, row, T)
-                if runs:
-                    v = np.array([[ra_la_h(m, t, metric) for t in range(1, T + 1)] for m in runs])   # seed, block, (RA, LA, H)
-                    rows.append([f'{title} (n={len(runs)})'] + [cell(v[:, t, k]) for t in range(T) for k in range(3)])
-            if rows:
-                print(f'## Main table, {name}, {label}')
-                table(['Method'] + [f'B{t} {k}' for t in range(1, T + 1) for k in ('RA', 'LA', 'H')], rows)
+    for heading, spec in (('Main table', MAIN), ('Language item vectors for every method', MAIN_LM)):
+        for stream, (name, T) in STREAMS.items():
+            for metric, label in (('H@10', 'Hit@10'), ('N@10', 'NDCG@10')):
+                rows = []
+                for row, title in spec:
+                    runs = load(root, stream, row, T)
+                    if runs:
+                        v = np.array([[ra_la_h(m, t, metric) for t in range(1, T + 1)] for m in runs])   # seed, block, (RA, LA, H)
+                        rows.append([f'{title} (n={len(runs)})'] + [cell(v[:, t, k]) for t in range(T) for k in range(3)])
+                if rows:
+                    print(f'## {heading}, {name}, {label}')
+                    table(['Method'] + [f'B{t} {k}' for t in range(1, T + 1) for k in ('RA', 'LA', 'H')], rows)
     for title, spec in (('Ablation of the prompt pool (Hit@10, last block)', ABLATION),
                         ('ID item vectors (Hit@10, last block)', ID_TABLE)):
         rows = []

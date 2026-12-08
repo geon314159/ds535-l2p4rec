@@ -16,5 +16,9 @@ class LMItemEmb(nn.Module):
         return self.W(self.Z[ids])
 
     @property
+    def embedding_dim(self):    # CSTRec (models/CSR.py) reads it as from nn.Embedding
+        return self.W.out_features
+
+    @property
     def weight(self):
         return self.W(self.Z)

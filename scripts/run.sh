@@ -7,6 +7,7 @@
 #   row:    retrain ft replay2 replay10 ader2 ader10 raie cstrec l2p4rec        (main tables)
 #           nopool oneprompt random                                           (ablation of the prompt pool)
 #           id_nopool id_pool                                                 (L2P4Rec with ID item vectors)
+#           lm_ft lm_replay2 lm_replay10 lm_ader2 lm_ader10 lm_raie lm_cstrec    (comparison methods with language item vectors)
 #
 # Extra options for main.py (for example another --out_lr) can be given in the environment variable EXTRA_ARGS.
 # Output: results/<stream>/<row>/log_rs<seed>.txt and cl_result_rs<seed>.csv.
@@ -51,6 +52,14 @@ case $row in
   random)    ARGS="$L2P --l2p_pool_size 4 --l2p_random_select --freeze_new_items $LM";;
   id_nopool) ARGS="--CL none --freeze_after_d0 --untie_output $ID";;
   id_pool)   ARGS="$L2P --l2p_pool_size 4 $ID";;
+  # the main-table rows with the language-model item representation in place of the ID item vectors
+  lm_ft)       ARGS="--CL none $LM";;
+  lm_replay2)  ARGS="--CL Replay --replay_total $B2 $LM";;
+  lm_replay10) ARGS="--CL Replay --replay_total $B10 $LM";;
+  lm_ader2)    ARGS="--CL ADER --ader_exemplar_size $B2 $LM";;
+  lm_ader10)   ARGS="--CL ADER --ader_exemplar_size $B10 $LM";;
+  lm_raie)     ARGS="--CL RAIE --replay_total 100000000 $LM";;
+  lm_cstrec)   ARGS="--model CSTRec --CL CSTRec --use_csn --update --PKA --cst_drop_test_ctx --lm_emb $Z $CST_OPTS";;   # CSTRec's default settings
   *) echo "unknown row: $row"; exit 1;;
 esac
 

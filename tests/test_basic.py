@@ -10,6 +10,7 @@ from cl.l2p import PromptPool
 from cl.replay import ReplayBuffer
 from gts_split import build_train_instances
 from models.SASRec import SASRec
+from models.lm_item_emb import LMItemEmb
 
 
 def test_replay_buffer_keeps_shares_proportional_to_block_size():
@@ -42,6 +43,24 @@ def test_prompted_loss_and_scores():
     assert torch.isfinite(out['total_loss']) and 'matching_loss' in out
     m.eval()
     assert m.predict(seq=torch.tensor([[0, 0, 1, 2, 3]])).shape == (1, 21)
+
+
+
+def test_language_item_vectors_read_like_an_embedding_table():
+    emb = LMItemEmb(torch.randn(21, 16), hidden_dims=8)            # CSTRec reads item_emb.embedding_dim
+    assert emb.embedding_dim == 8 and emb(torch.tensor([[1, 2]])).shape == (1, 2, 8) and emb.weight.shape == (21, 8)
+
+
+
+def test_ader_loss_on_a_batch_of_exemplars_only():
+    torch.manual_seed(0)
+    m = SASRec(num_item=20, hidden_dims=8, num_layer=1, num_head=1, drop_rate=0.0, window_size=5, device='cpu')
+    m.lambda_kd = 0.5
+    batch = {'train_seq': torch.tensor([[0, 0, 1, 2, 3], [0, 4, 5, 6, 7]]), 'pos_seq': torch.zeros(2, 5, dtype=torch.long),
+             'neg_seq': torch.zeros(2, 1, 5, dtype=torch.long), 'is_exemplar': torch.ones(2, dtype=torch.long),
+             'soft_logits': torch.randn(2, 20), 'seen_mask': torch.ones(2, 20, dtype=torch.bool)}
+    out = m.loss(torch.nn.BCEWithLogitsLoss(), **batch)       # no sequence of the current block in the batch
+    assert out['pos_loss'].item() == 0 and torch.allclose(out['total_loss'], 0.5 * out['kd_loss'])
 
 
 if __name__ == '__main__':

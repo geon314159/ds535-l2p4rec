@@ -36,6 +36,7 @@ Python 3.10
 - `<데이터>`: `vg` (Video Games), `movies` (Movies & TV)
 - `<행>`: 아래 표의 Row
 - 결과: `results/<데이터>/<행>/` 의 `log_rs<시드>.txt`, `cl_result_rs<시드>.csv`
+- `lm_` 로 시작하는 행: 비교 방법의 ID 아이템 벡터를 L2P4Rec 과 같은 언어 아이템 벡터로 바꾼 실행입니다. `lm_cstrec` 은 CSTRec 의 기본 설정이고, `run_all.sh` 는 Video Games 에서만 돌립니다.
 
 <div align="center">
 
@@ -50,6 +51,7 @@ Python 3.10
 | `l2p4rec` | L2P4Rec (Ours) |
 | `nopool`, `oneprompt`, `random` | w/o prompt pool, one shared prompt, random selection |
 | `id_nopool`, `id_pool` | ID item vectors (w/o pool, with pool) |
+| `lm_ft`, `lm_replay2`, `lm_replay10`, `lm_ader2`, `lm_ader10`, `lm_raie`, `lm_cstrec` | Comparison methods with language item vectors |
 
 </div>
 
