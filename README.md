@@ -1,24 +1,24 @@
 # L2P4Rec
 
-DS535 프로젝트의 실험 코드입니다. L2P4Rec(Ours)과 비교 방법(Retraining, Fine-tuning, Replay, ADER, RAIE, CSTRec)을
-Amazon Reviews 2023의 두 데이터(Video Games, Movies & TV)에서 학습하고 평가합니다.
+Experiment code of the DS535 project. It trains and evaluates L2P4Rec (Ours) and the comparison methods
+(Retraining, Fine-tuning, Replay, ADER, RAIE, CSTRec) on two Amazon Reviews 2023 datasets (Video Games, Movies & TV).
 
-## 1. 설치
+## 1. Installation
 
 Python 3.10
 
     pip install -r requirements.txt
 
-## 2. 데이터 준비
+## 2. Data preparation
 
-1. Amazon Reviews 2023에서 파일 네 개를 받습니다:
+1. Download four files from Amazon Reviews 2023:
    `Video_Games.csv.gz`, `Movies_and_TV.csv.gz`, `meta_Video_Games.jsonl.gz`, `meta_Movies_and_TV.jsonl.gz`
-2. 블록 파일을 만듭니다.
+2. Build the block files.
 
        python data_prep/build_video_games.py Video_Games.csv.gz   datasets/amazon_vg_gts
        python data_prep/build_movies_tv.py   Movies_and_TV.csv.gz datasets/amazon_movies_gts
 
-3. 아이템 설명 글을 만들고 SFR-Embedding-Mistral로 임베딩합니다.
+3. Build the item texts and embed them with SFR-Embedding-Mistral.
 
        python data_prep/build_item_texts.py datasets/amazon_vg_gts     meta_Video_Games.jsonl.gz   texts_vg.tsv
        python data_prep/build_item_texts.py datasets/amazon_movies_gts meta_Movies_and_TV.jsonl.gz texts_movies.tsv
@@ -27,16 +27,16 @@ Python 3.10
        python data_prep/embed_items.py texts_movies.tsv parts_movies 0 1
        python data_prep/embed_items.py texts_movies.tsv parts_movies merge 1 data/Z_movies.npy
 
-## 3. 실행
+## 3. Running
 
-    bash scripts/run.sh <데이터> <행> <시드> [gpu]     # 논문 표의 한 행, 시드 하나
-    bash scripts/run_all.sh [gpu]                      # 모든 행, 두 데이터, 시드 0~2
-    python scripts/summarize.py results                # 로그에서 논문의 표 만들기
+    bash scripts/run.sh <data> <row> <seed> [gpu]      # one row of the paper's tables, one seed
+    bash scripts/run_all.sh [gpu]                      # every row, both datasets, seeds 0-2
+    python scripts/summarize.py results                # the paper's tables from the logs
 
-- `<데이터>`: `vg` (Video Games), `movies` (Movies & TV)
-- `<행>`: 아래 표의 Row
-- 결과: `results/<데이터>/<행>/` 의 `log_rs<시드>.txt`, `cl_result_rs<시드>.csv`
-- `lm_` 로 시작하는 행: 비교 방법의 ID 아이템 벡터를 L2P4Rec 과 같은 언어 아이템 벡터로 바꾼 실행입니다. `lm_cstrec` 은 CSTRec 의 기본 설정이고, `run_all.sh` 는 Video Games 에서만 돌립니다.
+- `<data>`: `vg` (Video Games), `movies` (Movies & TV)
+- `<row>`: a Row in the table below
+- Output: `log_rs<seed>.txt` and `cl_result_rs<seed>.csv` in `results/<data>/<row>/`
+- Rows starting with `lm_`: the comparison methods with the same language item vectors as L2P4Rec in place of their ID item vectors. `lm_cstrec` uses CSTRec's default settings, and `run_all.sh` runs it on Video Games only.
 
 <div align="center">
 
@@ -55,7 +55,7 @@ Python 3.10
 
 </div>
 
-## 4. 파일 구성
+## 4. Files
 
 <div align="center">
 
