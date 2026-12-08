@@ -177,6 +177,8 @@ class SASRec(nn.Module):
                 cr = self._standard_loss(criterion, batch['train_seq'][cur_mask], batch['pos_seq'][cur_mask],
                                          batch['neg_seq'][cur_mask])
                 pos_loss, neg_loss, ce_loss = cr['pos_loss'], cr['neg_loss'], cr['total_loss']
+            else:       # a batch of exemplars only
+                pos_loss = neg_loss = ce_loss = torch.tensor(0., device=self.device)
             kd_loss = self._compute_kd_loss(batch['train_seq'][ex_mask], batch['soft_logits'][ex_mask],
                                             batch['seen_mask'][ex_mask])
             return {'total_loss': ce_loss + self.lambda_kd * kd_loss, 'pos_loss': pos_loss,
